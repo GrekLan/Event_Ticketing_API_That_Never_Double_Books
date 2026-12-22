@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ticketing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketing}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketing}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ticketing} -d ${POSTGRES_DB:-ticketing}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_PORT: ${APP_PORT:-8000}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://ticketing:ticketing@postgres:5432/ticketing}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      HOLD_TTL_MS: ${HOLD_TTL_MS:-600000}
+      EXPIRY_JOB_ENABLED: ${EXPIRY_JOB_ENABLED:-true}
+      EXPIRY_JOB_INTERVAL_SECONDS: ${EXPIRY_JOB_INTERVAL_SECONDS:-30}
+      PAYMENT_STUB_MODE: ${PAYMENT_STUB_MODE:-success}
+      PAYMENT_STUB_LATENCY_MS: ${PAYMENT_STUB_LATENCY_MS:-15}
+      ALLOW_PAYMENT_FAULT_HEADERS: ${ALLOW_PAYMENT_FAULT_HEADERS:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: ["bench"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+      EVENT_ID: ${BENCH_EVENT_ID:-1}
+      SEAT_POOL_SIZE: ${BENCH_SEAT_POOL_SIZE:-50}
+      VUS: ${BENCH_VUS:-1000}
+      DURATION: ${BENCH_DURATION:-30s}
+    volumes:
+      - ./bench:/bench:ro
+    command: ["run", "/bench/k6_load_test.js"]
+
+volumes:
+  postgres_data:
+  redis_data:
