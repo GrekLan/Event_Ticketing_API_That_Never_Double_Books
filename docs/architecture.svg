@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+    <style>
+      .title { font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12px; fill: #475569; }
+      .box-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .box-text { font-size: 11.5px; fill: #334155; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #1e293b; }
+      .edge-label { font-size: 11px; fill: #334155; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect width="920" height="420" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="32" y="36" class="title">Event Ticketing API That Never Double-Books — Architecture</text>
+  <text x="32" y="56" class="subtitle">Redis absorbs contention on the fast path; PostgreSQL partial unique index enforces the final guarantee.</text>
+
+  <!-- Client / k6 -->
+  <rect x="36" y="160" width="160" height="100" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="116" y="196" text-anchor="middle" class="box-title">Clients / k6</text>
+  <text x="116" y="218" text-anchor="middle" class="box-text">1,000 concurrent VUs</text>
+  <text x="116" y="236" text-anchor="middle" class="mono">Idempotency-Key</text>
+
+  <!-- FastAPI -->
+  <rect x="276" y="140" width="210" height="140" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="381" y="172" text-anchor="middle" class="box-title">FastAPI (async ASGI)</text>
+  <text x="381" y="194" text-anchor="middle" class="box-text">POST /events/:id/holds</text>
+  <text x="381" y="212" text-anchor="middle" class="box-text">POST /orders/:id/checkout</text>
+  <text x="381" y="230" text-anchor="middle" class="box-text">GET /docs (OpenAPI)</text>
+  <text x="381" y="254" text-anchor="middle" class="mono">SQLAlchemy + asyncpg + redis</text>
+
+  <!-- Redis -->
+  <rect x="590" y="78" width="290" height="90" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="735" y="106" text-anchor="middle" class="box-title">Redis (Fast-Path Holds)</text>
+  <text x="735" y="128" text-anchor="middle" class="mono">SET hold:{event}:{seat} {orderId} NX PX 600000</text>
+  <text x="735" y="148" text-anchor="middle" class="box-text">Lua compare-and-delete release • TTL expiry</text>
+
+  <!-- PostgreSQL -->
+  <rect x="590" y="190" width="290" height="114" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="735" y="216" text-anchor="middle" class="box-title">PostgreSQL (Source of Truth)</text>
+  <text x="735" y="238" text-anchor="middle" class="box-text">events, seats, orders, order_seats, tickets</text>
+  <text x="735" y="256" text-anchor="middle" class="box-text">idempotency_keys, payment_charges</text>
+  <text x="735" y="278" text-anchor="middle" class="mono">UNIQUE (seat_id) WHERE status='active'</text>
+  <text x="735" y="294" text-anchor="middle" class="mono">UNIQUE (order_id) WHERE status='succeeded'</text>
+
+  <!-- Payment Stub -->
+  <rect x="590" y="324" width="290" height="72" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="735" y="352" text-anchor="middle" class="box-title">Payment Stub (Idempotent Provider)</text>
+  <text x="735" y="374" text-anchor="middle" class="box-text">Modes: success • slow • timeout • fail</text>
+
+  <!-- Expiry job -->
+  <rect x="276" y="324" width="210" height="72" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
+  <text x="381" y="352" text-anchor="middle" class="box-title">Expiry Background Job</text>
+  <text x="381" y="374" text-anchor="middle" class="box-text">Marks stale pending orders expired</text>
+
+  <!-- Arrows -->
+  <line x1="196" y1="210" x2="274" y2="210" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="235" y="200" text-anchor="middle" class="edge-label">HTTP</text>
+
+  <path d="M 486 175 L 540 175 L 540 123 L 588 123" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="538" y="114" text-anchor="middle" class="edge-label">1. hold</text>
+
+  <line x1="486" y1="242" x2="588" y2="242" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="538" y="233" text-anchor="middle" class="edge-label">2. ACID tx</text>
+
+  <path d="M 486 268 L 540 268 L 540 360 L 588 360" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="538" y="350" text-anchor="middle" class="edge-label">3. charge</text>
+
+  <path d="M 486 355 L 558 355 L 558 282 L 588 282" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+</svg>
