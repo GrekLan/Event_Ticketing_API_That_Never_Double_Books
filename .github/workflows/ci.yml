@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ticketing
+          POSTGRES_PASSWORD: ticketing
+          POSTGRES_DB: ticketing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U ticketing -d ticketing"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://ticketing:ticketing@127.0.0.1:5432/ticketing
+      TEST_DATABASE_URL: postgresql+asyncpg://ticketing:ticketing@127.0.0.1:5432/ticketing
+      REDIS_URL: redis://127.0.0.1:6379/0
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Lint and format check
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+
+      - name: Run database migrations
+        run: uv run alembic upgrade head
+
+      - name: Run unit tests
+        run: uv run pytest -m unit
+
+      - name: Run integration tests (real Postgres + Redis)
+        run: uv run pytest -m integration
+
+      - name: Run 100-buyer concurrency gate
+        run: uv run pytest -m concurrency
+
+      - name: Verify SQL invariants
+        run: |
+          PGPASSWORD=ticketing psql -h 127.0.0.1 -U ticketing -d ticketing \
+            -v ON_ERROR_STOP=1 -f bench/check_invariants.sql
