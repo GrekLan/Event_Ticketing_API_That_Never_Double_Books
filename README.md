@@ -1,6 +1,12 @@
 # Event Ticketing API That Never Double-Books
 
+[![CI](https://github.com/GrekLan/Event_Ticketing_API_That_Never_Double_Books/actions/workflows/ci.yml/badge.svg)](https://github.com/GrekLan/Event_Ticketing_API_That_Never_Double_Books/actions/workflows/ci.yml)
+[![Live Docs](https://img.shields.io/badge/Live_API_Docs-Swagger_UI-2563eb)](https://event-ticketing-api-that-never-double.onrender.com/docs)
+
 A high-concurrency seat-reservation backend built with **Python, FastAPI, PostgreSQL, Redis, Docker, and GitHub Actions**. Every seat is sold once, and nobody is charged twice — even when 1,000 buyers click the same front-row seats at the same second.
+
+- **Live API & Swagger UI:** https://event-ticketing-api-that-never-double.onrender.com/docs *(Render free tier — first request after idle may take ~30–50s to wake)*
+- **Health Check:** https://event-ticketing-api-that-never-double.onrender.com/health/ready
 
 ## The problem
 
@@ -70,7 +76,7 @@ Full write-up in [docs/decisions.md](docs/decisions.md). Highlights:
 ## Run it
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/GrekLan/Event_Ticketing_API_That_Never_Double_Books.git
 cd Event_Ticketing_API_That_Never_Double_Books
 cp .env.example .env
 docker compose up --build

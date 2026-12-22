@@ -76,6 +76,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict[str, str]:
+        return {
+            "service": "Event Ticketing API That Never Double-Books",
+            "status": "ok",
+            "docs": "/docs",
+            "redoc": "/redoc",
+            "health": "/health/ready",
+            "events": "/events",
+        }
+
     app.include_router(health.router)
     app.include_router(events.router)
     app.include_router(orders.router)
